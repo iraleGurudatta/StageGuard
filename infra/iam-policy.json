@@ -13,6 +13,22 @@
       "Resource": "*"
     },
     {
+      "Sid": "DenyUnmanagedResourceChanges",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "rds:StartDBInstance",
+        "rds:StopDBInstance"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/stageguard:managed": "true"
+        }
+      }
+    },
+    {
       "Sid": "ManageTaggedEc2Instances",
       "Effect": "Allow",
       "Action": [

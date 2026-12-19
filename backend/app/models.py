@@ -1,16 +1,17 @@
 """SQLAlchemy models for managed resources, schedules, and audit history."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, time
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
-    JSON,
     String,
+    Time,
     UniqueConstraint,
     Uuid,
     func,
@@ -44,6 +45,10 @@ class ManagedResource(Base):
     resource_id: Mapped[str] = mapped_column(String(255), nullable=False)
     arn: Mapped[str | None] = mapped_column(String(512))
     name: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="unknown", server_default="unknown"
+    )
+    wake_override_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
@@ -73,6 +78,15 @@ class Schedule(Base):
     cron_expression: Mapped[str] = mapped_column(String(120), nullable=False)
     timezone: Mapped[str] = mapped_column(
         String(64), nullable=False, default="UTC", server_default="UTC"
+    )
+    active_start: Mapped[time] = mapped_column(
+        Time, nullable=False, default=time(9), server_default="09:00:00"
+    )
+    active_end: Mapped[time] = mapped_column(
+        Time, nullable=False, default=time(19), server_default="19:00:00"
+    )
+    weekdays: Mapped[list[int]] = mapped_column(
+        JSON, nullable=False, default=lambda: [0, 1, 2, 3, 4], server_default="[0,1,2,3,4]"
     )
     is_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"

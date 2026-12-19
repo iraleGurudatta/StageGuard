@@ -5,6 +5,15 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+*.db
+*.sqlite
+*.sqlite3
+.stageguard-run/
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Node and build output
 node_modules/

@@ -1,8 +1,7 @@
 """Create core StageGuard persistence tables."""
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision = "20261214_0001"
 down_revision = None
