@@ -9,7 +9,7 @@ StageGuard is a control plane for scheduling AWS dev and staging EC2 and RDS ins
 - `engine/` discovers tagged resources, evaluates local-time windows, and reconciles live AWS state through boto3.
 - `infra/iam-policy.json` defines the AWS permissions for the control plane.
 
-The API runs reconciliation on request. For automatic operation, invoke `POST /api/reconcile` from a trusted external scheduler after enrolling resources. The repository does not include a background timer.
+The backend checks enabled saved schedules every 60 seconds and reconciles enrolled resources automatically. The most recently updated enabled schedule applies to all enrolled resources. A two-hour wake override takes precedence. Set `STAGEGUARD_SCHEDULER_ENABLED=false` to disable automatic reconciliation or adjust `STAGEGUARD_SCHEDULER_INTERVAL_SECONDS` (minimum 15). Run one scheduling backend process per database to avoid duplicate passes. Without a saved enabled schedule, the loop makes no AWS changes.
 
 ## Local demo
 

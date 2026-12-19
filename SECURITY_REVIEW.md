@@ -36,6 +36,6 @@ The engine tests cover unmanaged EC2 and RDS instances, revoked tags, mismatched
 
 - Run an AWS policy simulation and a controlled test in a disposable account before enabling live reconciliation. Restrict policy ARNs to approved accounts and regions, and protect the management tag from unauthorized changes.
 - The shared token has full API access. Use HTTPS and private networking, rotate the token, and add identity-based authorization and rate limiting for multi-user deployments.
-- The repository has no background timer. Enroll approved resources with `python -m app.enroll` and configure a trusted scheduler before using automatic reconciliation. The live backend and enrollment command reject root identities.
+- The backend runs a scheduling loop for enabled saved schedules. Run one scheduling process per database. Enroll approved resources with `python -m app.enroll`. The live backend and enrollment command reject root identities.
 - AWS actions and database audit writes are not atomic. A process failure can leave an action without a persisted audit record. Add durable external audit collection and coordination before running multiple reconciliation workers.
 - Savings are estimates based on configured hourly rates and exchange rates. They exclude retained storage and other ongoing charges.

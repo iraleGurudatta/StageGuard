@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from hmac import compare_digest
 from typing import Annotated, Any
@@ -21,7 +23,7 @@ from stageguard_engine.reconciler import ResourceReconciler
 from stageguard_engine.scheduler import is_active_window
 
 from app.aws_access import UnsafeAwsIdentity, checked_identity
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.models import AuditLog, ManagedResource, Schedule
 from app.schemas import (
     AuditLogRead,
@@ -54,7 +56,25 @@ def require_api_access(request: Request) -> None:
         )
 
 
-app = FastAPI(title="StageGuard API", version="0.1.0", dependencies=[Depends(require_api_access)])
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Run one scheduling loop per backend process when enabled."""
+    stop = asyncio.Event()
+    task = None
+    if os.getenv("STAGEGUARD_SCHEDULER_ENABLED", "true").lower() == "true":
+        task = asyncio.create_task(_scheduler_loop(application, stop))
+    try:
+        yield
+    finally:
+        if task:
+            stop.set()
+            await task
+
+
+app = FastAPI(
+    title="StageGuard API", version="0.1.0", dependencies=[Depends(require_api_access)],
+    lifespan=lifespan,
+)
 app.state.aws_clients = None
 app.state.demo_simulator = None
 DbSession = Annotated[Session, Depends(get_db)]
@@ -488,6 +508,36 @@ def reconcile_resources(
         skipped=skipped,
         errors=errors,
     )
+
+
+def _scheduled_pass(application: FastAPI) -> None:
+    """Only enforce schedules explicitly saved and enabled in the database."""
+    with SessionLocal() as db:
+        schedule_id = db.scalar(select(Schedule.id).where(Schedule.is_enabled.is_(True)).limit(1))
+        if schedule_id is None:
+            return
+        request = Request({"type": "http", "app": application})
+        clients = get_aws_clients(request)
+        result = reconcile_resources(db, clients, dry_run=False)
+        if result.errors:
+            LOGGER.warning("Scheduled reconciliation had %s errors", len(result.errors))
+
+
+async def _scheduler_loop(application: FastAPI, stop: asyncio.Event) -> None:
+    try:
+        interval = max(15, int(os.getenv("STAGEGUARD_SCHEDULER_INTERVAL_SECONDS", "60")))
+    except ValueError:
+        LOGGER.error("Invalid scheduler interval; automatic reconciliation disabled")
+        return
+    while not stop.is_set():
+        try:
+            await asyncio.to_thread(_scheduled_pass, application)
+        except Exception:
+            LOGGER.exception("Scheduled reconciliation failed")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+        except TimeoutError:
+            pass
 
 
 def _hourly_rate(resource: ManagedResource) -> float:
